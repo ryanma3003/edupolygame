@@ -520,6 +520,150 @@ body {
   line-height: 1.05;
 }
 
+/* Non-blocking Floating Boat Sailing Banner + Brief Midpoint Mist Crossfade */
+.boat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: max(96px, env(safe-area-inset-top));
+  background: rgba(139, 224, 255, 0);
+  pointer-events: none;
+  transition: background 0.18s ease;
+}
+
+.boat-overlay.midpoint-fade {
+  background: rgba(139, 224, 255, 0.92);
+}
+
+.boat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #fffdf5;
+  border: 5px solid #ffd43b;
+  border-radius: 999px;
+  padding: 10px 28px;
+  box-shadow: 0 10px 24px rgba(24, 72, 110, 0.22);
+  color: #1971c2;
+}
+
+.boat-emoji {
+  font-size: 38px;
+  animation: rockBoat 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes rockBoat {
+  from { transform: translateX(-4px) rotate(-8deg); }
+  to { transform: translateX(4px) rotate(8deg); }
+}
+
+.boat-label {
+  font-size: clamp(18px, 3.6vw, 26px);
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+/* Counting Mini-Game Number Buttons */
+.count-prompt {
+  background: rgba(255, 253, 245, 0.95);
+  border: 4px solid #ffd43b;
+  border-radius: 999px;
+  padding: 8px 22px;
+  font-size: 22px;
+  font-weight: 900;
+  color: #2b4c6f;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+}
+
+.num-row {
+  display: flex;
+  gap: 14px;
+  background: rgba(255, 253, 245, 0.92);
+  padding: 12px 18px;
+  border-radius: 32px;
+  border: 4px solid #ffffff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.num-btn {
+  width: 78px;
+  height: 78px;
+  border-radius: 24px;
+  border: 5px solid #ffffff;
+  background: linear-gradient(180deg, #4dabf7 0%, #228be6 100%);
+  color: #ffffff;
+  font-size: 36px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s ease;
+}
+
+.num-btn:active {
+  transform: translateY(4px) scale(0.94);
+}
+
+.pasture-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 253, 245, 0.95);
+  border: 4px solid #ffffff;
+  border-radius: 999px;
+  padding: 6px 18px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #2b4c6f;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+/* 3-Island Boat Destination Picker & Jungle Choice Cards */
+.choice-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  padding: 10px 14px;
+  border-radius: 24px;
+  border: 5px solid #ffffff;
+  background: linear-gradient(180deg, #5ce06b 0%, #37b24d 100%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s ease;
+}
+
+.choice-card-btn.blue {
+  background: linear-gradient(180deg, #4dabf7 0%, #228be6 100%);
+}
+
+.choice-card-btn.orange {
+  background: linear-gradient(180deg, #ffa94d 0%, #f76707 100%);
+}
+
+.choice-card-btn.hint-glow {
+  border-color: #ffd43b;
+  box-shadow: 0 0 0 6px rgba(255, 212, 59, 0.7), 0 6px 0 rgba(0, 0, 0, 0.2);
+  animation: pulseBtn 0.5s ease-in-out infinite alternate;
+}
+
+.choice-card-btn:active {
+  transform: translateY(4px) scale(0.94);
+}
+
+.choice-card-emoji {
+  font-size: 32px;
+  line-height: 1.05;
+  margin-bottom: 2px;
+}
+
 /* Optional Big Soft Virtual Joystick */
 .joystick-zone {
   position: fixed;

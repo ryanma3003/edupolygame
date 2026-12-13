@@ -41,29 +41,8 @@
         <span id="star-count">0</span>
       </div>
 
-      <!-- Quick Zone Travel Buttons (big icons + 1 word so toddlers can explore easily!) -->
-      <div class="zone-bar">
-        <button class="zone-btn" data-zone="4" aria-label="Home">
-          <span class="zone-emoji">🏡</span>
-          <span class="zone-word">HOME</span>
-        </button>
-        <button class="zone-btn" data-zone="1" aria-label="Farm">
-          <span class="zone-emoji">🥕</span>
-          <span class="zone-word">FARM</span>
-        </button>
-        <button class="zone-btn" data-zone="2" aria-label="Fish">
-          <span class="zone-emoji">🐟</span>
-          <span class="zone-word">FISH</span>
-        </button>
-        <button class="zone-btn" data-zone="3" aria-label="Build">
-          <span class="zone-emoji">🧱</span>
-          <span class="zone-word">BUILD</span>
-        </button>
-        <button class="zone-btn" data-zone="5" aria-label="Mix Colors">
-          <span class="zone-emoji">🎨</span>
-          <span class="zone-word">MIX</span>
-        </button>
-      </div>
+      <!-- Quick Zone Travel Buttons (switches dynamically between Sunny Isle & Animal Farm!) -->
+      <div id="zone-bar" class="zone-bar"></div>
 
       <div class="top-controls">
         <button id="joy-toggle" class="icon-btn" title="Joystick" aria-label="Toggle Joystick">
@@ -89,6 +68,14 @@
 
     <!-- Bottom Contextual Action Dock (only shows what's needed in the current zone!) -->
     <div id="action-dock" class="action-dock hidden"></div>
+
+    <!-- Boat Sailing Transition Overlay -->
+    <div id="boat-overlay" class="boat-overlay hidden">
+      <div class="boat-card">
+        <div class="boat-emoji">⛵🌊</div>
+        <div id="boat-label" class="boat-label">SAILING TO ANIMAL FARM!</div>
+      </div>
+    </div>
 
     <!-- Optional Big Soft Virtual Joystick -->
     <div id="joystick-zone" class="joystick-zone hidden">

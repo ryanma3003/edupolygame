@@ -1,5 +1,11 @@
 // Zero-copy bridge between JavaScript (Three.js) and Rust WebAssembly (edupoly_engine.wasm)
 
+export const MAP = {
+  SUNNY: 0,
+  FARM_ISLE: 1,
+  JUNGLE: 2,
+};
+
 export const ZONE = {
   NONE: 0,
   FARM: 1,
@@ -7,6 +13,15 @@ export const ZONE = {
   BUILD: 3,
   HOME: 4,
   PAINT: 5,
+  BOAT: 6,
+  PASTURE_COW: 7,
+  PASTURE_SHEEP: 8,
+  PASTURE_CHICKEN: 9,
+  PASTURE_HORSE: 10,
+  COUNTING: 11,
+  WOOD: 12,
+  BIRDS: 13,
+  TENT: 14,
 };
 
 export const PLOT_STATE = {
@@ -40,6 +55,17 @@ export const EVT = {
   PAINT_POUR: 13,
   PAINT_MIX_OK: 14,
   PAINT_MIX_TRY: 15,
+  BOAT_SAIL: 16,
+  ANIMAL_PET: 17,
+  ANIMAL_FEED: 18,
+  ANIMAL_BREED: 19,
+  COUNT_OK: 20,
+  COUNT_TRY: 21,
+  WOOD_PICK: 22,
+  BIRD_OK: 23,
+  BIRD_TRY: 24,
+  TENT_STEP: 25,
+  TENT_TRY: 26,
 };
 
 export const CROP_NAMES = ['CARROT', 'BERRY', 'CORN'];
@@ -47,7 +73,6 @@ export const COLOR_NAMES = ['RED', 'BLUE', 'YELLOW', 'GREEN', 'ORANGE'];
 export const SHAPE_NAMES = ['SQUARE', 'CIRCLE', 'TRIANGLE'];
 export const BLUEPRINT_NAMES = ['HOUSE', 'TOWER', 'CASTLE'];
 
-// Paint studio colors: 0=Red, 1=Yellow, 2=Blue, 3=Orange, 4=Green, 5=Purple
 export const PAINT_NAMES = ['RED', 'YELLOW', 'BLUE', 'ORANGE', 'GREEN', 'PURPLE'];
 export const PAINT_HEX = [
   0xff4d5a, // 0: Red
@@ -66,26 +91,79 @@ export const PAINT_CSS = [
   '#9775fa',
 ];
 
-// 8 Friendly NPCs with warm, short, toddler-friendly conversations!
-// 0..4: Home & Minigame Keepers | 5..7: Wandering Island Friends
+// 4 Farm Animal Species
+export const FARM_SPECIES = [
+  {
+    id: 0,
+    name: 'COW',
+    plural: 'COWS',
+    baby: 'CALF',
+    emoji: '🐄',
+    foodEmoji: '🌾',
+    foodName: 'hay',
+    sound: 'Moo! Happy cow loves your pets!',
+    feedText: 'Yum! The cow loves fresh golden hay!',
+    x: -13.5,
+    z: -10.0,
+  },
+  {
+    id: 1,
+    name: 'SHEEP',
+    plural: 'SHEEP',
+    baby: 'LAMB',
+    emoji: '🐑',
+    foodEmoji: '🌿',
+    foodName: 'clover',
+    sound: 'Baa! Fluffy sheep is so happy!',
+    feedText: 'Yum! The sheep loves sweet green clover!',
+    x: 13.5,
+    z: -10.0,
+  },
+  {
+    id: 2,
+    name: 'CHICKEN',
+    plural: 'CHICKENS',
+    baby: 'CHICK',
+    emoji: '🐔',
+    foodEmoji: '🌽',
+    foodName: 'corn',
+    sound: 'Cluck cluck! Cute chicken says hello!',
+    feedText: 'Yum! The chicken loves crunchy corn!',
+    x: -13.5,
+    z: 10.5,
+  },
+  {
+    id: 3,
+    name: 'HORSE',
+    plural: 'HORSES',
+    baby: 'FOAL',
+    emoji: '🐴',
+    foodEmoji: '🍎',
+    foodName: 'apple',
+    sound: 'Neigh! Friendly horse loves to run!',
+    feedText: 'Yum! The horse loves a sweet red apple!',
+    x: 13.5,
+    z: 10.5,
+  },
+];
+
+// Sunny Isle NPCs (0..7)
 export const NPCS = [
   {
     id: 0,
     name: 'BUNNY',
     emoji: '🐰',
-    role: 'Home Friend',
     wanders: false,
     phrases: [
       'Hi friend! Welcome to our sunny home!',
       'I love sunny days on the island with you!',
-      'You are doing such a great job today!',
+      'Try taking the sailboat to visit Animal Farm!',
     ],
   },
   {
     id: 1,
     name: 'DUCK',
     emoji: '🐥',
-    role: 'Farm Keeper',
     wanders: false,
     phrases: [
       'Quack! Let us plant seeds and water them!',
@@ -97,7 +175,6 @@ export const NPCS = [
     id: 2,
     name: 'PENGUIN',
     emoji: '🐧',
-    role: 'Fish Keeper',
     wanders: false,
     phrases: [
       'Hello! Cast your line into the blue water!',
@@ -109,7 +186,6 @@ export const NPCS = [
     id: 3,
     name: 'BEAR',
     emoji: '🐻',
-    role: 'Build Keeper',
     wanders: false,
     phrases: [
       'Hi builder! Match the shape and color!',
@@ -121,7 +197,6 @@ export const NPCS = [
     id: 4,
     name: 'CAT',
     emoji: '🐱',
-    role: 'Paint Keeper',
     wanders: false,
     phrases: [
       'Meow! Pick two colors to mix a new one!',
@@ -133,11 +208,10 @@ export const NPCS = [
     id: 5,
     name: 'PUPPY',
     emoji: '🐶',
-    role: 'Wandering Friend',
     wanders: true,
     phrases: [
       'Woof woof! I love walking on the grass!',
-      'Want to play together on Sunny Isle?',
+      'Want to sail on the boat to see the cows?',
       'Look at the pretty butterflies flying by!',
     ],
   },
@@ -145,7 +219,6 @@ export const NPCS = [
     id: 6,
     name: 'SHEEP',
     emoji: '🐑',
-    role: 'Wandering Friend',
     wanders: true,
     phrases: [
       'Baa! The flowers smell so sweet today!',
@@ -157,7 +230,6 @@ export const NPCS = [
     id: 7,
     name: 'FROG',
     emoji: '🐸',
-    role: 'Wandering Friend',
     wanders: true,
     phrases: [
       'Ribbit! I love hopping down the sunny path!',
@@ -167,12 +239,111 @@ export const NPCS = [
   },
 ];
 
+// Animal Farm Island Wandering NPCs (ids 100..102 in events)
+export const FARM_NPCS = [
+  {
+    id: 0,
+    eventId: 100,
+    name: 'FARMER GOAT',
+    emoji: '🐐',
+    phrases: [
+      'Howdy friend! Welcome to Happy Animal Farm!',
+      'Feed two animals in a pen to welcome a cute baby!',
+      'Visit the red barn to play the animal counting game!',
+    ],
+  },
+  {
+    id: 1,
+    eventId: 101,
+    name: 'PIGGY',
+    emoji: '🐷',
+    phrases: [
+      'Oink oink! The cows and horses love tasty snacks!',
+      'Tap any animal to pet them and hear their sound!',
+      'Look at all the cute baby animals hopping around!',
+    ],
+  },
+  {
+    id: 2,
+    eventId: 102,
+    name: 'ROOSTER',
+    emoji: '🐓',
+    phrases: [
+      'Cock-a-doodle-doo! What a bright farm morning!',
+      'Can you count how many sheep and chickens we have?',
+      'Our wooden sailboat can take you back to Sunny Isle!',
+    ],
+  },
+];
+
+// Jungle Island: 4 Tropical Birds, 4 Tent Steps, 4 Wandering Masked Villagers!
+export const JUNGLE_BIRDS = [
+  { id: 0, name: 'PARROT', emoji: '🦜', fun: 'Squawk! Colorful red and blue Parrot!' },
+  { id: 1, name: 'TOUCAN', emoji: '🐦', fun: 'Wow! Toucan has a big bright orange beak!' },
+  { id: 2, name: 'OWL', emoji: '🦉', fun: 'Hoo hoo! Wise Owl with big golden eyes!' },
+  { id: 3, name: 'FLAMINGO', emoji: '🦩', fun: 'Yay! Tall bright pink Flamingo!' },
+];
+
+export const TENT_PARTS = [
+  { id: 0, name: 'POLES', emoji: '🪵', msg: 'Great! The strong wooden poles are up!' },
+  { id: 1, name: 'LEAVES', emoji: '🍃', msg: 'Awesome! Big green leaves make a cozy roof!' },
+  { id: 2, name: 'ROPE', emoji: '🧵', msg: 'Nice! Golden ropes hold the tent tight!' },
+  { id: 3, name: 'LAMP', emoji: '🏮', msg: 'Yay! The warm camp lantern is glowing!' },
+];
+
+export const JUNGLE_NPCS = [
+  {
+    id: 0,
+    eventId: 200,
+    name: 'CHIEF TIKI',
+    emoji: '🎭',
+    phrases: [
+      'Hello little explorer! Welcome to our green Jungle Island!',
+      'Can you help us build a cozy primordial tent?',
+      'Listen to the waterfall splashing into the flowing river!',
+    ],
+  },
+  {
+    id: 1,
+    eventId: 201,
+    name: 'KOKO',
+    emoji: '🌿',
+    phrases: [
+      'Hi friend! Let us collect firewood for our warm campfire!',
+      'I love my colorful jungle mask! Do you like it?',
+      'Walk across the wooden bridge to explore the whole jungle!',
+    ],
+  },
+  {
+    id: 2,
+    eventId: 202,
+    name: 'MAYA',
+    emoji: '🦜',
+    phrases: [
+      'Look up! So many colorful jungle birds are visiting today!',
+      'Can you spot the Parrot, Toucan, Owl, and Flamingo?',
+      'The palm trees dance in the warm tropical breeze!',
+    ],
+  },
+  {
+    id: 3,
+    eventId: 203,
+    name: 'BONGO',
+    emoji: '🥁',
+    phrases: [
+      'Boom boom! What a fun day by the jungle waterfall!',
+      'Our wooden boat can sail to Sunny Isle or Animal Farm!',
+      'You are a super helpful jungle explorer!',
+    ],
+  },
+];
+
 export const COLOR_HEX = [
-  0xff5964, // 0: Red
-  0x3898ff, // 1: Blue
-  0xffcf33, // 2: Yellow
-  0x4cd964, // 3: Green
-  0xff9533, // 4: Orange
+  0xff5964,
+  0x3898ff,
+  0xffcf33,
+  0x4cd964,
+  0xff9533,
 ];
 
 export const COLOR_CSS = [
@@ -209,7 +380,7 @@ export class WasmEngine {
     this.exports = null;
     this.memory = null;
     this.renderPtr = 0;
-    this.renderLen = 128;
+    this.renderLen = 320;
     this.eventPtr = 0;
   }
 
@@ -285,6 +456,54 @@ export class WasmEngine {
         waveTimer: b[63 + i],
       });
     }
+    const farmNpcs = [];
+    for (let i = 0; i < 3; i++) {
+      const fbase = 124 + i * 5;
+      farmNpcs.push({
+        x: b[fbase],
+        z: b[fbase + 1],
+        angle: b[fbase + 2],
+        speed: b[fbase + 3],
+        waveTimer: b[fbase + 4],
+      });
+    }
+    const animals = [];
+    for (let i = 0; i < 20; i++) {
+      const abase = 140 + i * 5;
+      const flags = b[abase + 3] | 0;
+      animals.push({
+        species: (i / 5) | 0,
+        x: b[abase],
+        z: b[abase + 1],
+        angle: b[abase + 2],
+        active: (flags & 1) !== 0,
+        isBaby: (flags & 2) !== 0,
+        fed: (flags & 4) !== 0,
+        hopTimer: b[abase + 4],
+      });
+    }
+
+    const jungleNpcs = [];
+    for (let i = 0; i < 4; i++) {
+      const jbase = 240 + i * 5;
+      jungleNpcs.push({
+        x: b[jbase],
+        z: b[jbase + 1],
+        angle: b[jbase + 2],
+        speed: b[jbase + 3],
+        waveTimer: b[jbase + 4],
+      });
+    }
+    const logs = [];
+    for (let i = 0; i < 5; i++) {
+      const lbase = 261 + i * 3;
+      logs.push({
+        x: b[lbase],
+        z: b[lbase + 1],
+        collected: b[lbase + 2] > 0.5,
+      });
+    }
+
     return {
       px: b[0],
       pz: b[1],
@@ -322,38 +541,46 @@ export class WasmEngine {
       paintRoundCount: b[107] | 0,
       paintResultTimer: b[108],
       paintMatchOk: b[109] > 0.5,
+      // Animal Farm Island state
+      currentMap: b[110] | 0,
+      boatTimer: b[111],
+      activePasture: b[112] | 0,
+      countSpecies: b[113] | 0,
+      countTargetNum: b[114] | 0,
+      countRound: b[115] | 0,
+      speciesCounts: [b[116] | 0, b[117] | 0, b[118] | 0, b[119] | 0],
+      speciesFed: [b[120] | 0, b[121] | 0, b[122] | 0, b[123] | 0],
+      farmNpcs,
+      nearestFarmNpc: b[139] | 0,
+      animals,
+      // Jungle Island state
+      jungleNpcs,
+      nearestJungleNpc: b[260] | 0,
+      logs,
+      woodRoundCount: b[276] | 0,
+      nearestLog: b[277] | 0,
+      birdTarget: b[278] | 0,
+      birdRoundCount: b[279] | 0,
+      tentStep: b[280] | 0,
+      tentCompleteTimer: b[281],
+      boatTargetMap: b[282] | 0,
     };
   }
 
-  setMoveTarget(x, z) {
-    this.exports.set_move_target(x, z);
-  }
-
-  setJoystick(x, z) {
-    this.exports.set_joystick(x, z);
-  }
-
-  walkToZone(zoneId) {
-    this.exports.walk_to_zone(zoneId);
-  }
-
-  farmInteract(plotIdx = -1) {
-    this.exports.farm_interact(plotIdx);
-  }
-
-  fishInteract() {
-    this.exports.fish_interact();
-  }
-
-  buildPlace(shapeId, colorId) {
-    this.exports.build_place(shapeId, colorId);
-  }
-
-  paintAdd(primaryId) {
-    this.exports.paint_add(primaryId);
-  }
-
-  npcInteract(npcId = -1) {
-    this.exports.npc_interact(npcId);
-  }
+  setMoveTarget(x, z) { this.exports.set_move_target(x, z); }
+  setJoystick(x, z) { this.exports.set_joystick(x, z); }
+  travelByBoat(targetMap) { this.exports.travel_by_boat(targetMap); }
+  walkToZone(zoneId) { this.exports.walk_to_zone(zoneId); }
+  farmInteract(plotIdx = -1) { this.exports.farm_interact(plotIdx); }
+  fishInteract() { this.exports.fish_interact(); }
+  buildPlace(shapeId, colorId) { this.exports.build_place(shapeId, colorId); }
+  paintAdd(primaryId) { this.exports.paint_add(primaryId); }
+  animalPet(speciesId) { this.exports.animal_pet(speciesId); }
+  animalFeed(speciesId) { this.exports.animal_feed(speciesId); }
+  animalBreed(speciesId) { this.exports.animal_breed(speciesId); }
+  countAnswer(guess) { this.exports.count_answer(guess); }
+  junglePickWood(logIdx = -1) { this.exports.jungle_pick_wood(logIdx); }
+  jungleGuessBird(birdId) { this.exports.jungle_guess_bird(birdId); }
+  jungleBuildTent(partId) { this.exports.jungle_build_tent(partId); }
+  npcInteract(npcId = -1) { this.exports.npc_interact(npcId); }
 }

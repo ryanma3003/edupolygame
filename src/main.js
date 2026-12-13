@@ -1,6 +1,7 @@
 import './styles.css';
 import {
   WasmEngine,
+  MAP,
   EVT,
   ZONE,
   CROP_NAMES,
@@ -11,13 +12,18 @@ import {
   PAINT_NAMES,
   PAINT_HEX,
   NPCS,
+  FARM_NPCS,
+  FARM_SPECIES,
+  JUNGLE_NPCS,
+  JUNGLE_BIRDS,
+  TENT_PARTS,
 } from './wasmBridge.js';
 import { WorldScene } from './scene/WorldScene.js';
 import { GameUI } from './ui.js';
 import { sound } from './audio.js';
 
 const STORAGE_KEY = 'sunny_isle_stars_v1';
-const COUNT_WORDS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR'];
+const COUNT_WORDS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'];
 
 const PLOT_COORDS = [
   [-16.4, -12.2],
@@ -54,6 +60,12 @@ async function bootstrap() {
       pendingNpcInteract = -1;
       engine.walkToZone(zoneId);
     },
+    onBoatTravel(targetMap) {
+      sound.playSplash();
+      pendingPlotInteract = -1;
+      pendingNpcInteract = -1;
+      engine.travelByBoat(targetMap);
+    },
     onToggleMute() {
       return sound.toggleMute();
     },
@@ -62,24 +74,21 @@ async function bootstrap() {
       pendingNpcInteract = -1;
       engine.setJoystick(x, z);
     },
-    onFarmAction(plotIdx) {
-      engine.farmInteract(plotIdx);
-    },
-    onFishAction() {
-      engine.fishInteract();
-    },
-    onBuildPlace(shapeId, colorId) {
-      engine.buildPlace(shapeId, colorId);
-    },
-    onPaintAdd(primaryId) {
-      engine.paintAdd(primaryId);
-    },
-    onNpcTalk(npcId) {
-      engine.npcInteract(npcId);
-    },
+    onFarmAction(plotIdx) { engine.farmInteract(plotIdx); },
+    onFishAction() { engine.fishInteract(); },
+    onBuildPlace(shapeId, colorId) { engine.buildPlace(shapeId, colorId); },
+    onPaintAdd(primaryId) { engine.paintAdd(primaryId); },
+    onAnimalPet(speciesId) { engine.animalPet(speciesId); },
+    onAnimalFeed(speciesId) { engine.animalFeed(speciesId); },
+    onAnimalBreed(speciesId) { engine.animalBreed(speciesId); },
+    onCountAnswer(num) { engine.countAnswer(num); },
+    onJungleWood(logIdx) { engine.junglePickWood(logIdx); },
+    onJungleBird(birdId) { engine.jungleGuessBird(birdId); },
+    onJungleTent(partId) { engine.jungleBuildTent(partId); },
+    onNpcTalk(npcId) { engine.npcInteract(npcId); },
   });
 
-  // Tap-to-move & Tap-to-interact directly on the 3D world
+  // Tap-to-move & Tap-to-interact directly on the 3D world (both islands!)
   let pointerDownPos = null;
   canvas.addEventListener('pointerdown', (e) => {
     if (!started) return;
@@ -97,6 +106,7 @@ async function bootstrap() {
     if (!hit) return;
 
     const snap = engine.getSnapshot();
+    if (snap.boatTimer > 0) return;
 
     if (hit.kind === 'interactable') {
       const d = hit.data;
@@ -123,9 +133,65 @@ async function bootstrap() {
             engine.setMoveTarget(liveNpc.x + 1.4, liveNpc.z - 1.2);
           }
         }
-      } else if (d.type === 'pier') {
+      } else if (d.type === 'farm_npc') {
         pendingPlotInteract = -1;
-        pendingNpcInteract = -1;
+        const idx = d.npcId - 100;
+        const liveNpc = snap.farmNpcs[idx];
+        if (liveNpc) {
+          const dist = Math.hypot(snap.px - liveNpc.x, snap.pz - liveNpc.z);
+          if (dist < 4.5) {
+            engine.npcInteract(d.npcId);
+          } else {
+            sound.playTap();
+            pendingNpcInteract = d.npcId;
+            engine.setMoveTarget(liveNpc.x + 1.4, liveNpc.z - 1.2);
+          }
+        }
+      } else if (d.type === 'boat') {
+        sound.playTap();
+        ui.openBoatPicker();
+      } else if (d.type === 'jungle_npc') {
+        pendingPlotInteract = -1;
+        const idx = d.npcId - 200;
+        const liveNpc = snap.jungleNpcs[idx];
+        if (liveNpc) {
+          const dist = Math.hypot(snap.px - liveNpc.x, snap.pz - liveNpc.z);
+          if (dist < 4.5) {
+            engine.npcInteract(d.npcId);
+          } else {
+            sound.playTap();
+            pendingNpcInteract = d.npcId;
+            engine.setMoveTarget(liveNpc.x + 1.4, liveNpc.z - 1.2);
+          }
+        }
+      } else if (d.type === 'jungle_log') {
+        if (snap.activeZone === ZONE.WOOD) {
+          engine.junglePickWood(d.logIdx);
+        } else {
+          sound.playTap();
+          engine.walkToZone(ZONE.WOOD);
+        }
+      } else if (d.type === 'jungle_birds') {
+        sound.playTap();
+        engine.walkToZone(ZONE.BIRDS);
+      } else if (d.type === 'jungle_tent') {
+        sound.playTap();
+        engine.walkToZone(ZONE.TENT);
+      } else if (d.type === 'farm_animal') {
+        // Direct tap on any Cow, Sheep, Chicken, or Horse!
+        if (snap.activePasture === d.speciesId) {
+          engine.animalPet(d.speciesId);
+        } else {
+          sound.playTap();
+          engine.walkToZone(ZONE.PASTURE_COW + d.speciesId);
+        }
+      } else if (d.type === 'pasture') {
+        sound.playTap();
+        engine.walkToZone(ZONE.PASTURE_COW + d.speciesId);
+      } else if (d.type === 'counting_stage') {
+        sound.playTap();
+        engine.walkToZone(ZONE.COUNTING);
+      } else if (d.type === 'pier') {
         if (snap.activeZone === ZONE.FISH) {
           engine.fishInteract();
         } else {
@@ -134,17 +200,11 @@ async function bootstrap() {
         }
       } else if (d.type === 'build') {
         sound.playTap();
-        pendingPlotInteract = -1;
-        pendingNpcInteract = -1;
         engine.walkToZone(ZONE.BUILD);
       } else if (d.type === 'paint') {
         sound.playTap();
-        pendingPlotInteract = -1;
-        pendingNpcInteract = -1;
         engine.walkToZone(ZONE.PAINT);
       } else if (d.type === 'paint_pot') {
-        pendingPlotInteract = -1;
-        pendingNpcInteract = -1;
         if (snap.activeZone === ZONE.PAINT) {
           engine.paintAdd(d.primaryId);
         } else {
@@ -184,6 +244,13 @@ async function bootstrap() {
   function handleEvents(events, snap) {
     for (const ev of events) {
       switch (ev.kind) {
+        case EVT.BOAT_SAIL: {
+          ui.showBoatTransition(ev.arg1);
+          sound.playSplash();
+          const destNames = ['Sunny Isle', 'Happy Animal Farm', 'Jungle Island'];
+          sound.speak(`All aboard! Sailing to ${destNames[ev.arg1] || 'Sunny Isle'}!`);
+          break;
+        }
         case EVT.ZONE_ENTER: {
           if (ev.arg1 === ZONE.FARM) {
             ui.showToast('🥕 FARM!', 1200);
@@ -202,19 +269,103 @@ async function bootstrap() {
             const targetName = PAINT_NAMES[snap.paintTarget + 3] || 'ORANGE';
             ui.showToast(`🎨 MIX ${targetName}!`, 1500);
             sound.speak(`Let us mix ${targetName.toLowerCase()}!`);
+          } else if (ev.arg1 === ZONE.COUNTING) {
+            const sp = FARM_SPECIES[snap.countSpecies] || FARM_SPECIES[0];
+            ui.showToast(`🔢 COUNT ${sp.plural}!`, 1600);
+            sound.speak(`Let us count the ${sp.plural.toLowerCase()}!`);
+          } else if (ev.arg1 >= ZONE.PASTURE_COW && ev.arg1 <= ZONE.PASTURE_HORSE) {
+            const sp = FARM_SPECIES[ev.arg1 - ZONE.PASTURE_COW];
+            ui.showToast(`${sp.emoji} ${sp.plural}!`, 1300);
+            sound.speak(`${sp.plural.toLowerCase()}!`);
+          } else if (ev.arg1 === ZONE.WOOD) {
+            ui.showToast('🪵 COLLECT WOOD!', 1400);
+            sound.speak('Let us collect firewood for the campfire!');
+          } else if (ev.arg1 === ZONE.BIRDS) {
+            ui.showToast('🦜 JUNGLE BIRDS!', 1400);
+            sound.speak('Look at the colorful jungle bird! Which bird is it?');
+          } else if (ev.arg1 === ZONE.TENT) {
+            ui.showToast('⛺ BUILD A TENT!', 1400);
+            sound.speak('Let us help build a cozy jungle tent!');
           }
           break;
         }
         case EVT.NPC_HELLO: {
-          const npc = NPCS[ev.arg1] || NPCS[0];
-          const liveNpc = snap.npcs[npc.id];
-          const text = npc.phrases[ev.arg2 % npc.phrases.length];
-          sound.playPop();
-          if (liveNpc) {
-            world.spawnBurst(liveNpc.x, 2.0, liveNpc.z, 0xff85a1, 14);
+          if (ev.arg1 >= 200) {
+            const jIdx = ev.arg1 - 200;
+            const npc = JUNGLE_NPCS[jIdx] || JUNGLE_NPCS[0];
+            const live = snap.jungleNpcs[jIdx];
+            const text = npc.phrases[ev.arg2 % npc.phrases.length];
+            sound.playPop();
+            if (live) world.spawnBurst(live.x, 2.0, live.z, 0x51cf66, 14);
+            ui.showDialogue(npc, text, 4000);
+            sound.speak(text);
+          } else if (ev.arg1 >= 100) {
+            const fIdx = ev.arg1 - 100;
+            const npc = FARM_NPCS[fIdx] || FARM_NPCS[0];
+            const live = snap.farmNpcs[fIdx];
+            const text = npc.phrases[ev.arg2 % npc.phrases.length];
+            sound.playPop();
+            if (live) world.spawnBurst(live.x, 2.0, live.z, 0xff85a1, 14);
+            ui.showDialogue(npc, text, 4000);
+            sound.speak(text);
+          } else {
+            const npc = NPCS[ev.arg1] || NPCS[0];
+            const live = snap.npcs[npc.id];
+            const text = npc.phrases[ev.arg2 % npc.phrases.length];
+            sound.playPop();
+            if (live) world.spawnBurst(live.x, 2.0, live.z, 0xff85a1, 14);
+            ui.showDialogue(npc, text, 4000);
+            sound.speak(text);
           }
-          ui.showDialogue(npc, text, 4000);
-          sound.speak(text);
+          break;
+        }
+        case EVT.ANIMAL_PET: {
+          const sp = FARM_SPECIES[ev.arg1] || FARM_SPECIES[0];
+          sound.playPop();
+          world.spawnBurst(sp.x, 1.8, sp.z, 0xff85a1, 16);
+          ui.showDialogue({ emoji: sp.emoji, name: sp.name }, sp.sound, 2600);
+          sound.speak(sp.sound);
+          break;
+        }
+        case EVT.ANIMAL_FEED: {
+          const sp = FARM_SPECIES[ev.arg1] || FARM_SPECIES[0];
+          const fedCount = ev.arg2;
+          sound.playPlant();
+          world.spawnBurst(sp.x, 1.8, sp.z, 0x51cf66, 18);
+          const msg =
+            fedCount >= 2
+              ? `${sp.feedText} Now tap Baby ${sp.baby}!`
+              : `${sp.feedText} Feed one more!`;
+          ui.showDialogue({ emoji: sp.emoji, name: sp.name }, msg, 3000);
+          sound.speak(msg);
+          break;
+        }
+        case EVT.ANIMAL_BREED: {
+          const sp = FARM_SPECIES[ev.arg1] || FARM_SPECIES[0];
+          const total = ev.arg2;
+          sound.playFanfare();
+          world.spawnBurst(sp.x, 2.2, sp.z, 'confetti', 32);
+          const msg = `Yay! A cute baby ${sp.baby.toLowerCase()} is born! Now we have ${total} ${sp.plural.toLowerCase()}!`;
+          ui.showDialogue({ emoji: sp.emoji, name: `BABY ${sp.baby}!` }, msg, 3800);
+          sound.speak(msg);
+          break;
+        }
+        case EVT.COUNT_OK: {
+          const sp = FARM_SPECIES[ev.arg1] || FARM_SPECIES[0];
+          const num = ev.arg2;
+          sound.playPop();
+          world.spawnBurst(sp.x, 2.0, sp.z, 0xffd43b, 22);
+          const msg = `Yes! ${COUNT_WORDS[num] || num} ${sp.plural.toLowerCase()}! Great counting!`;
+          ui.showToast(`🎉 ${num} ${sp.emoji} ${sp.plural}!`, 1900);
+          sound.speak(msg);
+          break;
+        }
+        case EVT.COUNT_TRY: {
+          const sp = FARM_SPECIES[ev.arg1] || FARM_SPECIES[0];
+          sound.playGentleBoing();
+          const msg = `Almost! Look at the golden rings and count the ${sp.plural.toLowerCase()} again!`;
+          ui.showDialogue(FARM_NPCS[0], msg, 2800);
+          sound.speak(msg);
           break;
         }
         case EVT.PLANT: {
@@ -322,13 +473,56 @@ async function bootstrap() {
           sound.speak(`Ooh, that made ${mixedName.toLowerCase()}! Let us try to make ${targetName.toLowerCase()}!`);
           break;
         }
+        case EVT.WOOD_PICK: {
+          const count = ev.arg2;
+          sound.playPop();
+          world.spawnBurst(-12.5, 1.3, -7.5, 0xff922b, 18);
+          ui.showToast(`🪵 ${count}! FIREWOOD!`, 1600);
+          sound.speak(`${COUNT_WORDS[count] || count}! Great firewood for the campfire!`);
+          break;
+        }
+        case EVT.BIRD_OK: {
+          const bird = JUNGLE_BIRDS[ev.arg1] || JUNGLE_BIRDS[0];
+          sound.playPop();
+          world.spawnBurst(13.5, 2.2, -7.5, 'confetti', 22);
+          ui.showDialogue({ emoji: bird.emoji, name: bird.name }, bird.fun, 2800);
+          sound.speak(bird.fun);
+          break;
+        }
+        case EVT.BIRD_TRY: {
+          const bird = JUNGLE_BIRDS[ev.arg1] || JUNGLE_BIRDS[0];
+          sound.playGentleBoing();
+          const msg = `Good try! Look closely at the bird on the perch!`;
+          ui.showDialogue(JUNGLE_NPCS[2], msg, 2500);
+          sound.speak(msg);
+          break;
+        }
+        case EVT.TENT_STEP: {
+          const part = TENT_PARTS[ev.arg1] || TENT_PARTS[0];
+          sound.playBuildSnap();
+          world.spawnBurst(-12.5, 2.0, 13.5, 0x51cf66, 20);
+          ui.showDialogue({ emoji: part.emoji, name: part.name }, part.msg, 2800);
+          sound.speak(part.msg);
+          break;
+        }
+        case EVT.TENT_TRY: {
+          const part = TENT_PARTS[ev.arg1] || TENT_PARTS[0];
+          sound.playGentleBoing();
+          ui.triggerTentHint();
+          const msg = `Let us add the ${part.name.toLowerCase()} next!`;
+          ui.showDialogue(JUNGLE_NPCS[0], msg, 2500);
+          sound.speak(msg);
+          break;
+        }
         case EVT.QUEST_DONE: {
           const totalStars = ev.arg2;
           localStorage.setItem(STORAGE_KEY, String(totalStars));
           sound.playFanfare();
           world.spawnBurst(snap.px, 2.2, snap.pz, 'confetti', 36);
-          ui.showToast(`⭐ YAY! STAR! ⭐`, 2200);
-          setTimeout(() => sound.speak('Yay! You earned a shiny star!'), 400);
+          if (ev.arg1 < ZONE.PASTURE_COW || ev.arg1 > ZONE.PASTURE_HORSE) {
+            ui.showToast(`⭐ YAY! STAR! ⭐`, 2200);
+            setTimeout(() => sound.speak('Yay! You earned a shiny star!'), 400);
+          }
           break;
         }
       }
@@ -344,7 +538,7 @@ async function bootstrap() {
     const events = engine.tick(dt);
     const snap = engine.getSnapshot();
 
-    if (pendingPlotInteract >= 0) {
+    if (pendingPlotInteract >= 0 && snap.currentMap === MAP.SUNNY) {
       const [tx, tz] = PLOT_COORDS[pendingPlotInteract];
       if (Math.hypot(snap.px - tx, snap.pz - tz) < 2.5) {
         const idx = pendingPlotInteract;
@@ -354,7 +548,12 @@ async function bootstrap() {
     }
 
     if (pendingNpcInteract >= 0) {
-      const liveNpc = snap.npcs[pendingNpcInteract];
+      const liveNpc =
+        pendingNpcInteract >= 200
+          ? snap.jungleNpcs[pendingNpcInteract - 200]
+          : pendingNpcInteract >= 100
+          ? snap.farmNpcs[pendingNpcInteract - 100]
+          : snap.npcs[pendingNpcInteract];
       if (liveNpc && Math.hypot(snap.px - liveNpc.x, snap.pz - liveNpc.z) < 3.8) {
         const id = pendingNpcInteract;
         pendingNpcInteract = -1;

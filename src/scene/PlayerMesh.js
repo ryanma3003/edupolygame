@@ -203,13 +203,28 @@ export function createPlayerMesh() {
 
     const moving = snap.pSpeed > 0.2;
     const phase = snap.walkPhase;
-    const showRod = snap.activeZone === ZONE.FISH || snap.fishState !== FISH_STATE.IDLE;
+    const isSailing = snap.boatTimer > 0;
+    const showRod = !isSailing && (snap.activeZone === ZONE.FISH || snap.fishState !== FISH_STATE.IDLE);
     rodGroup.visible = showRod;
+    shadow.visible = !isSailing;
 
     // Reset body lean smoothly
     let targetBodyPitch = 0;
 
-    if (snap.fishCastTimer > 0) {
+    if (isSailing) {
+      // Standing aboard the moving sailboat — bobbing with waves & waving happily!
+      const waveBob = Math.sin(time * 5.2) * 0.1;
+      bodyGroup.position.y = 0.52 + waveBob;
+      bodyGroup.rotation.z = Math.sin(time * 3.8) * 0.09;
+      legL.rotation.x = 0;
+      legR.rotation.x = 0;
+      armLGroup.rotation.x = -0.25;
+      armLGroup.rotation.z = 0.35;
+      armRGroup.rotation.x = -0.2;
+      armRGroup.rotation.z = -2.15 + Math.sin(time * 11.0) * 0.35; // Excited waving!
+      headGroup.rotation.z = Math.sin(time * 4.5) * 0.1;
+      tailGroup.rotation.y = Math.sin(time * 9.0) * 0.4;
+    } else if (snap.fishCastTimer > 0) {
       // Expressive 2-stage casting motion: wind back (0..0.38) -> whip forward (0.38..1.0)!
       const p = 1.0 - snap.fishCastTimer / 0.65;
       if (p < 0.38) {
