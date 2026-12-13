@@ -1,0 +1,18 @@
+{
+  "name": "Sunny Isle — Play & Learn",
+  "short_name": "Sunny Isle",
+  "description": "A cozy low-poly 3D island game for 3-5 year olds to learn counting, colors, shapes, and nature.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#8be0ff",
+  "theme_color": "#8be0ff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

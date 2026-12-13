@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#8be0ff" />
+    <title>Sunny Isle — Play & Learn</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Start Overlay (unlocks iOS/Android audio & voice with 1 big happy tap) -->
+    <div id="start-overlay" class="overlay">
+      <div class="start-card">
+        <div class="start-logo">🦊🏝️</div>
+        <h1 class="start-title">SUNNY ISLE</h1>
+        <div class="start-icons">
+          <span>🥕</span>
+          <span>🐟</span>
+          <span>🧱</span>
+          <span>🎨</span>
+        </div>
+        <button id="play-btn" class="big-play-btn" aria-label="Play">
+          ▶ PLAY
+        </button>
+      </div>
+    </div>
+
+    <!-- Top HUD -->
+    <div id="hud-top" class="hud-top hidden">
+      <div class="star-pill" aria-label="Stars">
+        <span class="star-icon">⭐</span>
+        <span id="star-count">0</span>
+      </div>
+
+      <!-- Quick Zone Travel Buttons (big icons + 1 word so toddlers can explore easily!) -->
+      <div class="zone-bar">
+        <button class="zone-btn" data-zone="4" aria-label="Home">
+          <span class="zone-emoji">🏡</span>
+          <span class="zone-word">HOME</span>
+        </button>
+        <button class="zone-btn" data-zone="1" aria-label="Farm">
+          <span class="zone-emoji">🥕</span>
+          <span class="zone-word">FARM</span>
+        </button>
+        <button class="zone-btn" data-zone="2" aria-label="Fish">
+          <span class="zone-emoji">🐟</span>
+          <span class="zone-word">FISH</span>
+        </button>
+        <button class="zone-btn" data-zone="3" aria-label="Build">
+          <span class="zone-emoji">🧱</span>
+          <span class="zone-word">BUILD</span>
+        </button>
+        <button class="zone-btn" data-zone="5" aria-label="Mix Colors">
+          <span class="zone-emoji">🎨</span>
+          <span class="zone-word">MIX</span>
+        </button>
+      </div>
+
+      <div class="top-controls">
+        <button id="joy-toggle" class="icon-btn" title="Joystick" aria-label="Toggle Joystick">
+          🕹️
+        </button>
+        <button id="mute-btn" class="icon-btn" title="Sound" aria-label="Toggle Sound">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Big Cheerful Word/Count Popup Banner -->
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Friendly Multi-Word NPC Conversation Speech Bubble -->
+    <div id="npc-dialogue" class="npc-dialogue hidden">
+      <div id="npc-dialogue-avatar" class="npc-dialogue-avatar">🐰</div>
+      <div class="npc-dialogue-body">
+        <div id="npc-dialogue-name" class="npc-dialogue-name">BUNNY</div>
+        <div id="npc-dialogue-text" class="npc-dialogue-text">Hi friend!</div>
+      </div>
+    </div>
+
+    <!-- Bottom Contextual Action Dock (only shows what's needed in the current zone!) -->
+    <div id="action-dock" class="action-dock hidden"></div>
+
+    <!-- Optional Big Soft Virtual Joystick -->
+    <div id="joystick-zone" class="joystick-zone hidden">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
