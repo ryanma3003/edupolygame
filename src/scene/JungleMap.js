@@ -341,140 +341,284 @@ export function createJungleMap(scene) {
   const interactables = [];
   const groundMeshes = [];
 
-  // Lush Tropical Jungle Island Terrain
+  // Exact river centerline x(z) matching Rust WASM collision!
+  const riverX = (z) => 1.5 + Math.sin(z * 0.08) * 1.4;
+  const RIVER_HALF_W = 2.35;
+
+  // Lush Tropical Jungle Island Shoreline + Sunken River Canyon Terrain!
   const foam = new THREE.Mesh(
     new THREE.RingGeometry(30.0, 32.2, 34),
     new THREE.MeshBasicMaterial({ color: 0xdff7ff, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
   );
   foam.rotation.x = -Math.PI / 2;
-  foam.position.y = -0.36;
+  foam.position.y = -0.42;
   root.add(foam);
 
+  // Deep dark-teal riverbed floor beneath the entire island so the sunken river has rich visible depth!
+  const riverBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(28.0, 29.0, 0.3, 32),
+    new THREE.MeshStandardMaterial({ color: 0x125a69, flatShading: true, roughness: 0.95 })
+  );
+  riverBed.position.y = -1.12;
+  riverBed.receiveShadow = true;
+  root.add(riverBed);
+
+  // Beach ring (split subtly under the river mouth)
   const sand = new THREE.Mesh(
-    new THREE.CylinderGeometry(29.8, 31.4, 0.75, 32),
+    new THREE.CylinderGeometry(29.8, 31.4, 0.55, 32),
     new THREE.MeshStandardMaterial({ color: 0xf9d89c, flatShading: true })
   );
-  sand.position.y = -0.42;
+  sand.position.y = -0.82;
   sand.receiveShadow = true;
   root.add(sand);
   groundMeshes.push(sand);
 
-  const grass = new THREE.Mesh(
-    new THREE.CylinderGeometry(27.5, 28.6, 0.5, 32),
-    new THREE.MeshStandardMaterial({ color: 0x4cb944, flatShading: true })
-  );
-  grass.position.y = -0.25;
-  grass.receiveShadow = true;
-  root.add(grass);
-  groundMeshes.push(grass);
+  // Build TWO elevated jungle terrain halves (West Bank & East Bank) with vertical mossy-earth canyon walls!
+  const grassTopMat = new THREE.MeshStandardMaterial({ color: 0x4cb944, flatShading: true });
+  const bankWallMat = new THREE.MeshStandardMaterial({ color: 0x5c4b32, flatShading: true });
+  const R_ISLAND = 27.5;
+  const bankSteps = 22;
+
+  const buildBankMesh = (isWest) => {
+    const shape = new THREE.Shape();
+    // Shape is in (x, y) which maps to (x, -z) when rotated -PI/2 around X!
+    // Trace river bank edge from z = -26.5 to z = +26.5
+    const zMin = -26.8;
+    const zMax = 26.8;
+    for (let i = 0; i <= bankSteps; i++) {
+      const z = zMin + (i / bankSteps) * (zMax - zMin);
+      const bx = riverX(z) + (isWest ? -RIVER_HALF_W : RIVER_HALF_W);
+      const sy = -z;
+      if (i === 0) shape.moveTo(bx, sy);
+      else shape.lineTo(bx, sy);
+    }
+    // Trace outer circular perimeter arc back from zMax to zMin
+    const endX = riverX(zMax) + (isWest ? -RIVER_HALF_W : RIVER_HALF_W);
+    const startX = riverX(zMin) + (isWest ? -RIVER_HALF_W : RIVER_HALF_W);
+    const aStart = Math.atan2(-zMax, endX);
+    const aEnd = Math.atan2(-zMin, startX);
+    const arcSteps = 24;
+    // West bank sweeps clockwise around PI (left side); East bank sweeps counter-clockwise around 0 (right side)
+    let delta = aEnd - aStart;
+    if (isWest) {
+      if (delta > 0) delta -= Math.PI * 2;
+    } else {
+      if (delta < 0) delta += Math.PI * 2;
+    }
+    for (let i = 1; i < arcSteps; i++) {
+      const a = aStart + (i / arcSteps) * delta;
+      shape.lineTo(Math.cos(a) * R_ISLAND, Math.sin(a) * R_ISLAND);
+    }
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, [grassTopMat, bankWallMat]);
+    mesh.position.y = -1.05; // Top surface sits cleanly at y = 0.0, canyon walls drop to y = -1.05!
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    root.add(mesh);
+    groundMeshes.push(mesh);
+  };
+  buildBankMesh(true);
+  buildBankMesh(false);
 
   // ============================================================================
-  // Waterfall Cliff (North) + Winding Flowing Jungle River + Wooden Bridge!
+  // Inspiration-Matched Majestic Waterfall Cliff + Sunken Rushing River + Log Rope Bridge!
   // ============================================================================
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x6c757d, flatShading: true });
-  const mossRockMat = new THREE.MeshStandardMaterial({ color: 0x40916c, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c858e, flatShading: true });
+  const cliffEarthMat = new THREE.MeshStandardMaterial({ color: 0xa68059, flatShading: true });
+  const mossCapMat = new THREE.MeshStandardMaterial({ color: 0x56823a, flatShading: true });
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x3b8c3b, flatShading: true });
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x22b8cf,
+    color: 0x33d1e6,
     flatShading: true,
-    roughness: 0.2,
+    roughness: 0.18,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.82,
   });
-  const foamMat = new THREE.MeshBasicMaterial({ color: 0xe3fafc, transparent: true, opacity: 0.85 });
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xe8fdff, transparent: true, opacity: 0.9 });
 
-  // Waterfall Rocky Cliff at (0, -20.5)
+  const wfX = riverX(-17.0);
   const cliffGroup = new THREE.Group();
-  cliffGroup.position.set(0, 0, -20.5);
+  cliffGroup.position.set(0, 0, -19.2);
   root.add(cliffGroup);
 
-  const cliffBlocks = [
-    [-3.6, 2.8, 0, 4.0, 5.6, 4.2, rockMat],
-    [3.6, 2.6, 0.2, 4.0, 5.2, 4.2, rockMat],
-    [0, 3.6, -1.6, 5.4, 7.2, 3.4, rockMat],
-    [-2.4, 5.6, -1.0, 3.2, 1.4, 3.2, mossRockMat],
-    [2.6, 5.3, -0.8, 3.2, 1.2, 3.2, mossRockMat],
-    [0, 7.2, -1.8, 4.2, 1.1, 3.0, mossRockMat],
-  ];
-  cliffBlocks.forEach(([cx, cy, cz, w, h, d, m]) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    b.position.set(cx, cy, cz);
+  // Wide North Cliff Terrace (left & right walls framing the waterfall, like the inspiration image!)
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(16.0, 5.4, 4.4), cliffEarthMat);
+  leftWall.position.set(wfX - 10.6, 2.7, -0.4);
+  leftWall.castShadow = true;
+  leftWall.receiveShadow = true;
+  const leftMoss = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.85, 4.8), mossCapMat);
+  leftMoss.position.set(wfX - 10.6, 5.6, -0.4);
+  leftMoss.castShadow = true;
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(16.0, 5.4, 4.4), cliffEarthMat);
+  rightWall.position.set(wfX + 10.6, 2.7, -0.4);
+  rightWall.castShadow = true;
+  rightWall.receiveShadow = true;
+  const rightMoss = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.85, 4.8), mossCapMat);
+  rightMoss.position.set(wfX + 10.6, 5.6, -0.4);
+  rightMoss.castShadow = true;
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 6.2, 2.6), rockMat);
+  backWall.position.set(wfX, 3.1, -1.8);
+  cliffGroup.add(leftWall, leftMoss, rightWall, rightMoss, backWall);
+
+  // Palm trees standing proudly ON TOP of the upper cliff terrace (just like the inspiration image!)
+  [wfX - 10.5, wfX - 5.5, wfX + 6.0, wfX + 11.5].forEach((px, pi) => {
+    const pt = createPalmTree(px, -0.5, 1.05, pi < 2 ? -0.16 : 0.16);
+    pt.position.y = 5.95;
+    cliffGroup.add(pt);
+  });
+
+  // Hanging green jungle vines draping down the rocky cliff face!
+  [wfX - 13.5, wfX - 8.2, wfX - 3.6, wfX + 3.8, wfX + 8.8, wfX + 13.0].forEach((vx, vi) => {
+    const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 3.2 + (vi % 2) * 1.1, 5), vineMat);
+    vine.position.set(vx, 3.7, 1.85);
+    cliffGroup.add(vine);
+  });
+
+  // Stacked Low-Poly Grey Waterfall Boulders flanking both sides of the cascade!
+  [
+    [-3.1, 5.2, 0.4, 1.4], [-3.4, 3.4, 0.8, 1.55], [-3.6, 1.4, 1.2, 1.7],
+    [3.1, 5.2, 0.4, 1.4], [3.4, 3.4, 0.8, 1.55], [3.6, 1.4, 1.2, 1.7],
+  ].forEach(([bx, by, bz, br]) => {
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(br, 0), rockMat);
+    b.position.set(wfX + bx, by, bz);
+    b.scale.set(1.15, 0.9, 1.0);
     b.castShadow = true;
-    b.receiveShadow = true;
     cliffGroup.add(b);
   });
 
-  // Main Waterfall Curtain
-  const wfCurtain = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.0, 0.6), waterMat);
-  wfCurtain.position.set(0, 3.5, 0.35);
+  // Cascading Multi-Layer Turquoise-White Waterfall Curtain
+  const wfCurtain = new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.8, 0.9), waterMat);
+  wfCurtain.position.set(wfX, 2.8, 0.35);
+  wfCurtain.rotation.x = 0.14;
   cliffGroup.add(wfCurtain);
 
-  // Animated falling white water ribbons!
+  // Animated falling white foam ribbons!
   const fallStreaks = [];
-  for (let i = 0; i < 6; i++) {
-    const streak = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.5, 0.72), foamMat);
-    streak.position.set(-1.1 + (i % 3) * 1.1, 1.0 + i * 1.1, 0.42);
+  for (let i = 0; i < 9; i++) {
+    const streak = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.65, 1.05), foamMat);
+    streak.position.set(wfX - 1.6 + (i % 4) * 1.05, 0.4 + (i % 3) * 2.0, 0.45);
+    streak.rotation.x = 0.14;
     cliffGroup.add(streak);
     fallStreaks.push(streak);
   }
 
-  // Bubbling Plunge Pool + Mist Puffs
-  const plungePool = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.14, 14), waterMat);
-  plungePool.position.set(0, 0.06, 2.6);
-  cliffGroup.add(plungePool);
-
+  // Deep Frothy Plunge Pool Mist Puffs
   const mistPuffs = [];
-  for (let i = 0; i < 5; i++) {
-    const mp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), foamMat);
-    mp.position.set(-1.2 + i * 0.6, 0.4, 1.1);
+  for (let i = 0; i < 7; i++) {
+    const mp = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), foamMat);
+    mp.position.set(wfX - 1.8 + i * 0.6, -0.1, 1.6);
     cliffGroup.add(mp);
     mistPuffs.push(mp);
   }
 
-  // Winding Flowing River from Plunge Pool (0, -17) all the way to the SE ocean (8, 28)!
-  const riverWaypoints = [
-    [0.0, -16.5],
-    [0.8, -11.0],
-    [1.8, -5.0],
-    [1.4, 1.5],
-    [2.4, 8.0],
-    [4.6, 14.5],
-    [6.6, 21.0],
-    [8.2, 27.5],
-  ];
+  // Sunken Rushing River Water Surface (y = -0.42 — visibly recessed BELOW the y = 0.0 grassy banks!)
   const riverSegments = [];
-  for (let i = 0; i < riverWaypoints.length - 1; i++) {
-    const [x1, z1] = riverWaypoints[i];
-    const [x2, z2] = riverWaypoints[i + 1];
-    const len = Math.hypot(x2 - x1, z2 - z1) + 0.8;
+  const segZMin = -18.5;
+  const segZMax = 28.0;
+  const numRiverSegs = 16;
+  for (let i = 0; i < numRiverSegs; i++) {
+    const z1 = segZMin + (i / numRiverSegs) * (segZMax - segZMin);
+    const z2 = segZMin + ((i + 1) / numRiverSegs) * (segZMax - segZMin);
+    const x1 = riverX(z1);
+    const x2 = riverX(z2);
+    const len = Math.hypot(x2 - x1, z2 - z1) + 0.55;
     const ang = Math.atan2(x2 - x1, z2 - z1);
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, len), waterMat);
-    seg.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2);
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(RIVER_HALF_W * 2.06, 0.14, len), waterMat);
+    seg.position.set((x1 + x2) / 2, -0.44, (z1 + z2) / 2);
     seg.rotation.y = ang;
-    seg.receiveShadow = true;
     root.add(seg);
     riverSegments.push({ x1, z1, x2, z2, ang });
   }
 
-  // Animated white flowing river ripples drifting downstream!
+  // Submerged & Half-Emerging River Rocks inside the sunken river (adds great visual depth!)
+  [
+    [riverX(-12.0) - 0.8, -0.62, -12.0, 0.72],
+    [riverX(-6.5) + 0.9, -0.58, -6.5, 0.68],
+    [riverX(6.2) + 0.85, -0.48, 6.2, 0.82],
+    [riverX(13.5) - 0.9, -0.55, 13.5, 0.75],
+  ].forEach(([rx, ry, rz, rad]) => {
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), rockMat);
+    r.position.set(rx, ry, rz);
+    r.scale.set(1.2, 0.75, 1.0);
+    r.castShadow = true;
+    root.add(r);
+  });
+
+  // 16 Animated White Flowing River Foam Streaks drifting downstream!
   const riverRipples = [];
-  for (let i = 0; i < 12; i++) {
-    const rip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.45), foamMat);
+  for (let i = 0; i < 16; i++) {
+    const rip = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.05, 0.55), foamMat);
     root.add(rip);
-    riverRipples.push({ mesh: rip, progress: i / 12 });
+    riverRipples.push({ mesh: rip, progress: i / 16, lane: ((i % 3) - 1) * 0.95 });
   }
 
-  // Cozy Wooden Footbridge crossing the river at (1.5, 1.8)
+  // Inspiration-Matched Chunky Log Rope Suspension Bridge at (riverX(2.0), 2.0)!
   const bridgeWood = new THREE.MeshStandardMaterial({ color: 0xb0723b, flatShading: true });
+  const logEndMat = new THREE.MeshStandardMaterial({ color: 0xe6c38d, flatShading: true });
+  const ropeMat = new THREE.MeshStandardMaterial({ color: 0xd9b36c, flatShading: true });
+  const goldCapMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, flatShading: true });
+
+  const bridgeX = riverX(2.0);
   const bridgeGroup = new THREE.Group();
-  bridgeGroup.position.set(1.5, 0.16, 1.8);
+  bridgeGroup.position.set(bridgeX, 0.08, 2.0);
   root.add(bridgeGroup);
-  for (let i = 0; i < 7; i++) {
-    const pl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 2.8), bridgeWood);
-    pl.position.set(-2.1 + i * 0.7, Math.sin((i / 6) * Math.PI) * 0.25, 0);
-    pl.castShadow = true;
-    pl.receiveShadow = true;
-    bridgeGroup.add(pl);
+
+  // 12 chunky round wooden logs side-by-side spanning the sunken river!
+  const bridgeSpan = RIVER_HALF_W * 2 + 1.4;
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11;
+    const lx = -bridgeSpan / 2 + t * bridgeSpan;
+    const arch = Math.sin(t * Math.PI) * 0.22;
+    const log = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 3.2, 8),
+      [bridgeWood, logEndMat, logEndMat]
+    );
+    log.rotation.x = Math.PI / 2;
+    log.position.set(lx, arch, 0);
+    log.castShadow = true;
+    log.receiveShadow = true;
+    bridgeGroup.add(log);
+    groundMeshes.push(log);
   }
+
+  // 6 wooden bridge posts with golden caps + sagging rope handrails on both sides!
+  [-1.55, 1.55].forEach((sideZ) => {
+    [-bridgeSpan / 2 + 0.15, 0, bridgeSpan / 2 - 0.15].forEach((px, pi) => {
+      const postH = pi === 1 ? 1.45 : 1.3;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, postH, 6), bridgeWood);
+      post.position.set(px, postH / 2, sideZ);
+      post.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 6), goldCapMat);
+      cap.position.set(px, postH + 0.05, sideZ);
+      bridgeGroup.add(post, cap);
+    });
+    // Rope segments connecting posts
+    [-bridgeSpan / 4, bridgeSpan / 4].forEach((rx) => {
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, bridgeSpan / 2, 6), ropeMat);
+      rope.rotation.z = Math.PI / 2;
+      rope.position.set(rx, 1.12, sideZ);
+      bridgeGroup.add(rope);
+    });
+  });
+
+  // Cute wooden safety fences along the riverbanks near the bridge (just like the inspiration image!)
+  [-1, 1].forEach((side) => {
+    [-4.5, -9.0, 7.5, 12.0].forEach((fz) => {
+      const fx = riverX(fz) + side * (RIVER_HALF_W + 0.55);
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.16), bridgeWood);
+      p1.position.set(fx, 0.36, fz - 1.1);
+      const p2 = p1.clone();
+      p2.position.z = fz + 1.1;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 2.3), bridgeWood);
+      rail.position.set(fx, 0.54, fz);
+      root.add(p1, p2, rail);
+    });
+  });
 
   // ============================================================================
   // Dense Tropical Jungle Forest (26+ Palm & Rainforest Canopy Trees + Ferns!)
@@ -700,17 +844,17 @@ export function createJungleMap(scene) {
       mp.scale.setScalar(0.7 + Math.sin(cyc * Math.PI) * 0.7);
     });
 
-    // Animate flowing river ripples downstream!
+    // Animate flowing river ripples downstream along the sunken water surface (y = -0.35)!
     const segCount = riverSegments.length;
     riverRipples.forEach((r) => {
-      r.progress = (r.progress + dt * 0.18) % 1.0;
+      r.progress = (r.progress + dt * 0.2) % 1.0;
       const scaled = r.progress * segCount;
       const sIdx = Math.min(segCount - 1, scaled | 0);
       const localT = scaled - sIdx;
       const seg = riverSegments[sIdx];
       r.mesh.position.set(
-        seg.x1 + (seg.x2 - seg.x1) * localT,
-        0.13,
+        seg.x1 + (seg.x2 - seg.x1) * localT + r.lane,
+        -0.35,
         seg.z1 + (seg.z2 - seg.z1) * localT
       );
       r.mesh.rotation.y = seg.ang;

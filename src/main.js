@@ -17,6 +17,8 @@ import {
   JUNGLE_NPCS,
   JUNGLE_BIRDS,
   TENT_PARTS,
+  DINO_NPCS,
+  VOLCANO_HELPERS,
 } from './wasmBridge.js';
 import { WorldScene } from './scene/WorldScene.js';
 import { GameUI } from './ui.js';
@@ -85,6 +87,7 @@ async function bootstrap() {
     onJungleWood(logIdx) { engine.junglePickWood(logIdx); },
     onJungleBird(birdId) { engine.jungleGuessBird(birdId); },
     onJungleTent(partId) { engine.jungleBuildTent(partId); },
+    onVolcanoCool(helperId) { engine.volcanoCool(helperId); },
     onNpcTalk(npcId) { engine.npcInteract(npcId); },
   });
 
@@ -177,6 +180,23 @@ async function bootstrap() {
       } else if (d.type === 'jungle_tent') {
         sound.playTap();
         engine.walkToZone(ZONE.TENT);
+      } else if (d.type === 'volcano_stage') {
+        sound.playTap();
+        engine.walkToZone(ZONE.VOLCANO);
+      } else if (d.type === 'dino_npc') {
+        pendingPlotInteract = -1;
+        const idx = d.npcId - 300;
+        const liveDino = snap.dinoNpcs[idx];
+        if (liveDino) {
+          const dist = Math.hypot(snap.px - liveDino.x, snap.pz - liveDino.z);
+          if (dist < 5.4) {
+            engine.npcInteract(d.npcId);
+          } else {
+            sound.playTap();
+            pendingNpcInteract = d.npcId;
+            engine.setMoveTarget(liveDino.x + 1.8, liveDino.z - 1.5);
+          }
+        }
       } else if (d.type === 'farm_animal') {
         // Direct tap on any Cow, Sheep, Chicken, or Horse!
         if (snap.activePasture === d.speciesId) {
@@ -247,7 +267,7 @@ async function bootstrap() {
         case EVT.BOAT_SAIL: {
           ui.showBoatTransition(ev.arg1);
           sound.playSplash();
-          const destNames = ['Sunny Isle', 'Happy Animal Farm', 'Jungle Island'];
+          const destNames = ['Sunny Isle', 'Happy Animal Farm', 'Jungle Island', 'Dino Volcano Island'];
           sound.speak(`All aboard! Sailing to ${destNames[ev.arg1] || 'Sunny Isle'}!`);
           break;
         }
@@ -286,11 +306,23 @@ async function bootstrap() {
           } else if (ev.arg1 === ZONE.TENT) {
             ui.showToast('⛺ BUILD A TENT!', 1400);
             sound.speak('Let us help build a cozy jungle tent!');
+          } else if (ev.arg1 === ZONE.VOLCANO) {
+            ui.showToast('🌋 COOL THE VOLCANO!', 1500);
+            sound.speak('Let us help the dinosaurs cool the volcano!');
           }
           break;
         }
         case EVT.NPC_HELLO: {
-          if (ev.arg1 >= 200) {
+          if (ev.arg1 >= 300) {
+            const dIdx = ev.arg1 - 300;
+            const dino = DINO_NPCS[dIdx] || DINO_NPCS[0];
+            const live = snap.dinoNpcs[dIdx];
+            const text = dino.phrases[ev.arg2 % dino.phrases.length];
+            sound.playPop();
+            if (live) world.spawnBurst(live.x, 2.5, live.z, 0x38d9a9, 16);
+            ui.showDialogue(dino, text, 4200);
+            sound.speak(text);
+          } else if (ev.arg1 >= 200) {
             const jIdx = ev.arg1 - 200;
             const npc = JUNGLE_NPCS[jIdx] || JUNGLE_NPCS[0];
             const live = snap.jungleNpcs[jIdx];
@@ -514,6 +546,24 @@ async function bootstrap() {
           sound.speak(msg);
           break;
         }
+        case EVT.VOLCANO_COOL: {
+          const helper = VOLCANO_HELPERS[ev.arg1] || VOLCANO_HELPERS[0];
+          const burstColors = [0x339af0, 0xa5f3fc, 0xe3fafc];
+          sound.playWater();
+          world.spawnBurst(0, 11.2, -16.5, burstColors[ev.arg1] || 0x4dabf7, 30);
+          ui.showDialogue({ emoji: helper.emoji, name: helper.name }, helper.msg, 3000);
+          sound.speak(helper.msg);
+          break;
+        }
+        case EVT.VOLCANO_TRY: {
+          const helper = VOLCANO_HELPERS[ev.arg1] || VOLCANO_HELPERS[0];
+          sound.playGentleBoing();
+          ui.triggerVolcanoHint();
+          const msg = `Let us try ${helper.name.toLowerCase()} next to cool the volcano!`;
+          ui.showDialogue(DINO_NPCS[0], msg, 2600);
+          sound.speak(msg);
+          break;
+        }
         case EVT.QUEST_DONE: {
           const totalStars = ev.arg2;
           localStorage.setItem(STORAGE_KEY, String(totalStars));
@@ -549,7 +599,9 @@ async function bootstrap() {
 
     if (pendingNpcInteract >= 0) {
       const liveNpc =
-        pendingNpcInteract >= 200
+        pendingNpcInteract >= 300
+          ? snap.dinoNpcs[pendingNpcInteract - 300]
+          : pendingNpcInteract >= 200
           ? snap.jungleNpcs[pendingNpcInteract - 200]
           : pendingNpcInteract >= 100
           ? snap.farmNpcs[pendingNpcInteract - 100]

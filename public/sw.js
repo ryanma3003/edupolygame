@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Sunny Isle (caches HTML, JS, CSS, and Rust WASM binary)
-const CACHE_NAME = 'sunny-isle-v6';
+const CACHE_NAME = 'sunny-isle-v8';
 const CORE_ASSETS = [
   './',
   './index.html',

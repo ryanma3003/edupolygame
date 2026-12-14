@@ -4,6 +4,7 @@ export const MAP = {
   SUNNY: 0,
   FARM_ISLE: 1,
   JUNGLE: 2,
+  VOLCANO: 3,
 };
 
 export const ZONE = {
@@ -22,6 +23,7 @@ export const ZONE = {
   WOOD: 12,
   BIRDS: 13,
   TENT: 14,
+  VOLCANO: 15,
 };
 
 export const PLOT_STATE = {
@@ -66,6 +68,8 @@ export const EVT = {
   BIRD_TRY: 24,
   TENT_STEP: 25,
   TENT_TRY: 26,
+  VOLCANO_COOL: 27,
+  VOLCANO_TRY: 28,
 };
 
 export const CROP_NAMES = ['CARROT', 'BERRY', 'CORN'];
@@ -338,6 +342,86 @@ export const JUNGLE_NPCS = [
   },
 ];
 
+// Volcano Dino Island: 4 Friendly Wandering Dinosaurs + 3 Volcano Cooling Steps!
+export const VOLCANO_HELPERS = [
+  { id: 0, name: 'WATER', emoji: '💧', msg: 'Splash! Cool blue water calms the hot lava!' },
+  { id: 1, name: 'ICE', emoji: '❄️', msg: 'Brrr! Sparkling ice crystals cool the volcano!' },
+  { id: 2, name: 'BREEZE', emoji: '💨', msg: 'Whoosh! Cool breeze! Yay, you saved all the dinosaurs!' },
+];
+
+const TRIXIE_ICON_SVG = `<svg class="dino-svg-icon" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="30" cy="30" r="20" fill="#ffa94d" stroke="#ffffff" stroke-width="3"/>
+  <rect x="20" y="22" width="28" height="24" rx="10" fill="#ff7b42"/>
+  <polygon points="38,24 54,14 44,30" fill="#ffffff"/>
+  <polygon points="34,20 46,8 40,26" fill="#ffffff"/>
+  <polygon points="46,32 58,28 48,38" fill="#ffffff"/>
+  <circle cx="34" cy="31" r="4" fill="#ffffff"/>
+  <circle cx="35" cy="31" r="2.2" fill="#212529"/>
+  <circle cx="30" cy="37" r="3" fill="#ff8fab"/>
+</svg>`;
+
+const STEGGY_ICON_SVG = `<svg class="dino-svg-icon" viewBox="0 0 64 64" aria-hidden="true">
+  <polygon points="18,24 24,10 30,24" fill="#ffd43b" stroke="#ffffff" stroke-width="2"/>
+  <polygon points="28,22 35,7 42,22" fill="#ffd43b" stroke="#ffffff" stroke-width="2"/>
+  <polygon points="39,25 46,12 52,26" fill="#ffd43b" stroke="#ffffff" stroke-width="2"/>
+  <ellipse cx="34" cy="38" rx="18" ry="13" fill="#9775fa"/>
+  <circle cx="15" cy="37" r="8" fill="#9775fa"/>
+  <polygon points="48,38 60,34 50,45" fill="#9775fa"/>
+  <rect x="22" y="47" width="6" height="9" rx="3" fill="#7950f2"/>
+  <rect x="38" y="47" width="6" height="9" rx="3" fill="#7950f2"/>
+  <circle cx="13" cy="35" r="2.6" fill="#ffffff"/>
+  <circle cx="12.5" cy="35" r="1.4" fill="#212529"/>
+</svg>`;
+
+export const DINO_NPCS = [
+  {
+    id: 0,
+    eventId: 300,
+    name: 'BRONTO',
+    emoji: '🦕',
+    phrases: [
+      'Hello little friend! My long neck can reach the tallest trees!',
+      'Please help us cool the rumbling volcano with water, ice, and breeze!',
+      'Look out at the blue ocean! Our sea dinosaur cousins are swimming!',
+    ],
+  },
+  {
+    id: 1,
+    eventId: 301,
+    name: 'TRIXIE',
+    emoji: '🦖',
+    iconHtml: TRIXIE_ICON_SVG,
+    phrases: [
+      'Hi explorer! Count my three shiny white horns: one, two, three!',
+      'Our prehistoric forest is full of giant ferns and cycad plants!',
+      'Thank you for helping keep our dinosaur home safe and cool!',
+    ],
+  },
+  {
+    id: 2,
+    eventId: 302,
+    name: 'REXY',
+    emoji: '🦖',
+    phrases: [
+      'Rawr! Just a happy friendly roar! I love making new friends!',
+      'My little arms are tiny, so we need your help at the volcano!',
+      'You are the bravest little fox in the whole dinosaur world!',
+    ],
+  },
+  {
+    id: 3,
+    eventId: 303,
+    name: 'STEGGY',
+    emoji: '🦕',
+    iconHtml: STEGGY_ICON_SVG,
+    phrases: [
+      'Hi! Look at the sunny yellow diamond plates on my back!',
+      'The glowing mushrooms and amber crystals are so pretty!',
+      'Take the wooden sailboat anytime to visit all four islands!',
+    ],
+  },
+];
+
 export const COLOR_HEX = [
   0xff5964,
   0x3898ff,
@@ -380,7 +464,7 @@ export class WasmEngine {
     this.exports = null;
     this.memory = null;
     this.renderPtr = 0;
-    this.renderLen = 320;
+    this.renderLen = 384;
     this.eventPtr = 0;
   }
 
@@ -504,6 +588,29 @@ export class WasmEngine {
       });
     }
 
+    const dinoNpcs = [];
+    for (let i = 0; i < 4; i++) {
+      const db = 283 + i * 5;
+      dinoNpcs.push({
+        x: b[db],
+        z: b[db + 1],
+        angle: b[db + 2],
+        speed: b[db + 3],
+        waveTimer: b[db + 4],
+      });
+    }
+    const seaDinos = [];
+    for (let i = 0; i < 3; i++) {
+      const sb = 304 + i * 5;
+      seaDinos.push({
+        x: b[sb],
+        z: b[sb + 1],
+        angle: b[sb + 2],
+        orbitAngle: b[sb + 3],
+        colorId: b[sb + 4] | 0,
+      });
+    }
+
     return {
       px: b[0],
       pz: b[1],
@@ -564,6 +671,12 @@ export class WasmEngine {
       tentStep: b[280] | 0,
       tentCompleteTimer: b[281],
       boatTargetMap: b[282] | 0,
+      // Dino Volcano Island state
+      dinoNpcs,
+      nearestDino: b[303] | 0,
+      seaDinos,
+      volcanoStep: b[319] | 0,
+      volcanoCalmTimer: b[320],
     };
   }
 
@@ -582,5 +695,6 @@ export class WasmEngine {
   junglePickWood(logIdx = -1) { this.exports.jungle_pick_wood(logIdx); }
   jungleGuessBird(birdId) { this.exports.jungle_guess_bird(birdId); }
   jungleBuildTent(partId) { this.exports.jungle_build_tent(partId); }
+  volcanoCool(helperId) { this.exports.volcano_cool(helperId); }
   npcInteract(npcId = -1) { this.exports.npc_interact(npcId); }
 }

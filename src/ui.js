@@ -14,6 +14,8 @@ import {
   JUNGLE_NPCS,
   JUNGLE_BIRDS,
   TENT_PARTS,
+  DINO_NPCS,
+  VOLCANO_HELPERS,
 } from './wasmBridge.js';
 
 function shapeSvg(shapeId, colorCss) {
@@ -51,6 +53,11 @@ const JUNGLE_BAR = [
   { emoji: '⛵', word: 'BOAT', openBoatPicker: true },
 ];
 
+const VOLCANO_BAR = [
+  { emoji: '🌋', word: 'VOLCANO', zone: ZONE.VOLCANO },
+  { emoji: '⛵', word: 'BOAT', openBoatPicker: true },
+];
+
 export class GameUI {
   constructor(callbacks) {
     this.callbacks = callbacks;
@@ -79,6 +86,7 @@ export class GameUI {
     this.renderedBarMap = -1;
     this.hintWrongShape = false;
     this.hintWrongTent = false;
+    this.hintWrongVolcano = false;
     this.boatPickerOpen = false;
     this.joystickEnabled = false;
     this.joyPointerId = null;
@@ -91,7 +99,13 @@ export class GameUI {
     if (this.renderedBarMap === mapId) return;
     this.renderedBarMap = mapId;
     const items =
-      mapId === MAP.SUNNY ? SUNNY_BAR : mapId === MAP.FARM_ISLE ? FARM_BAR : JUNGLE_BAR;
+      mapId === MAP.SUNNY
+        ? SUNNY_BAR
+        : mapId === MAP.FARM_ISLE
+        ? FARM_BAR
+        : mapId === MAP.JUNGLE
+        ? JUNGLE_BAR
+        : VOLCANO_BAR;
     this.zoneBar.innerHTML = items
       .map(
         (it, idx) => `
@@ -199,7 +213,11 @@ export class GameUI {
 
   showDialogue(npc, text, durationMs = 3800) {
     this.toastBanner.classList.add('hidden');
-    this.npcDialogueAvatar.textContent = npc.emoji;
+    if (npc.iconHtml) {
+      this.npcDialogueAvatar.innerHTML = npc.iconHtml;
+    } else {
+      this.npcDialogueAvatar.textContent = npc.emoji;
+    }
     this.npcDialogueName.textContent = npc.name;
     this.npcDialogueText.textContent = text;
     this.npcDialogue.classList.remove('hidden');
@@ -217,7 +235,7 @@ export class GameUI {
     this.boatPickerOpen = false;
     this.toastBanner.classList.add('hidden');
     this.npcDialogue.classList.add('hidden');
-    const names = ['SUNNY ISLE', 'ANIMAL FARM', 'JUNGLE ISLAND'];
+    const names = ['SUNNY ISLE', 'ANIMAL FARM', 'JUNGLE ISLAND', 'DINO VOLCANO'];
     this.boatLabel.textContent = `SAILING TO ${names[targetMap] || 'SUNNY ISLE'}!`;
     this.boatOverlay.classList.remove('hidden');
   }
@@ -237,6 +255,11 @@ export class GameUI {
     this.lastDockKey = '';
   }
 
+  triggerVolcanoHint() {
+    this.hintWrongVolcano = true;
+    this.lastDockKey = '';
+  }
+
   update(snap) {
     this.starCount.textContent = String(snap.stars);
     this.renderZoneBar(snap.currentMap);
@@ -251,7 +274,7 @@ export class GameUI {
       btn.classList.toggle('active', z > 0 && z === snap.activeZone);
     });
 
-    // Resolve nearest NPC for whichever of the 3 maps is active
+    // Resolve nearest NPC for whichever of the 4 maps is active
     const npc =
       snap.currentMap === MAP.SUNNY
         ? snap.nearestNpc >= 0
@@ -261,11 +284,15 @@ export class GameUI {
         ? snap.nearestFarmNpc >= 0
           ? FARM_NPCS[snap.nearestFarmNpc]
           : null
-        : snap.nearestJungleNpc >= 0
-        ? JUNGLE_NPCS[snap.nearestJungleNpc]
+        : snap.currentMap === MAP.JUNGLE
+        ? snap.nearestJungleNpc >= 0
+          ? JUNGLE_NPCS[snap.nearestJungleNpc]
+          : null
+        : snap.nearestDino >= 0
+        ? DINO_NPCS[snap.nearestDino]
         : null;
 
-    // 3-Island Boat Destination Picker (triggered by BOAT button or standing at any dock!)
+    // 4-Island Boat Destination Picker
     if ((this.boatPickerOpen || snap.activeZone === ZONE.BOAT) && snap.boatTimer <= 0) {
       const key = `boatpicker:${snap.currentMap}:${this.boatPickerOpen ? 1 : 0}`;
       if (key === this.lastDockKey) return;
@@ -276,6 +303,7 @@ export class GameUI {
         { map: MAP.SUNNY, emoji: '🏝️', word: 'SUNNY', cls: 'blue' },
         { map: MAP.FARM_ISLE, emoji: '🐄', word: 'FARM', cls: 'orange' },
         { map: MAP.JUNGLE, emoji: '🌴', word: 'JUNGLE', cls: '' },
+        { map: MAP.VOLCANO, emoji: '🌋', word: 'DINO', cls: 'orange' },
       ].filter((d) => d.map !== snap.currentMap);
 
       this.actionDock.innerHTML = `
@@ -314,8 +342,9 @@ export class GameUI {
     this.actionDock.classList.remove('hidden');
 
     const npcTalkId = npc ? (npc.eventId !== undefined ? npc.eventId : npc.id) : -1;
+    const npcBadge = npc ? npc.iconHtml || npc.emoji : '';
     const npcPillHtml = npc
-      ? `<button class="npc-hi-btn" id="npc-hi-btn">👋 HI ${npc.emoji}</button>`
+      ? `<button class="npc-hi-btn" id="npc-hi-btn">👋 HI ${npcBadge}</button>`
       : '';
     const bindNpcBtn = () => {
       const nb = document.getElementById('npc-hi-btn');
@@ -326,6 +355,48 @@ export class GameUI {
         });
       }
     };
+
+    // Dino Volcano Island Mini-Game: Help Dinosaurs Prevent the Eruption!
+    if (snap.currentMap === MAP.VOLCANO && snap.activeZone === ZONE.VOLCANO) {
+      const step = snap.volcanoStep;
+      const key = `volc:${step}:${snap.volcanoCalmTimer > 0 ? 1 : 0}:${this.hintWrongVolcano ? 1 : 0}:${npcTalkId}`;
+      if (key === this.lastDockKey) return;
+      this.lastDockKey = key;
+
+      if (snap.volcanoCalmTimer > 0 || step >= 3) {
+        this.actionDock.innerHTML = `
+          ${this.renderDots(3, 3)}
+          <div class="big-action-btn green">🦕 VOLCANO CALM!</div>
+        `;
+        return;
+      }
+
+      const nextHelper = VOLCANO_HELPERS[step];
+      this.actionDock.innerHTML = `
+        ${this.renderDots(step, 3)}
+        <div class="count-prompt">🌋 Cool Volcano! Use ${nextHelper.emoji} ${nextHelper.name}!</div>
+        <div class="dock-row">
+          ${VOLCANO_HELPERS.map(
+            (h) => `
+            <button class="choice-card-btn blue ${this.hintWrongVolcano && h.id === step ? 'hint-glow' : ''}" data-cool="${h.id}">
+              <span class="choice-card-emoji">${h.emoji}</span>
+              <span>${h.name}</span>
+            </button>`
+          ).join('')}
+          ${npcPillHtml}
+        </div>
+      `;
+      this.actionDock.querySelectorAll('[data-cool]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const hid = Number(btn.dataset.cool);
+          if (hid === step) this.hintWrongVolcano = false;
+          this.callbacks.onVolcanoCool(hid);
+        });
+      });
+      bindNpcBtn();
+      return;
+    }
 
     // Jungle Island Mini-Games!
     if (snap.currentMap === MAP.JUNGLE && snap.activeZone === ZONE.WOOD) {
@@ -529,8 +600,9 @@ export class GameUI {
 
       const who = npc || NPCS[0];
       const tid = who.eventId !== undefined ? who.eventId : who.id;
+      const badge = who.iconHtml || who.emoji;
       this.actionDock.innerHTML = `
-        <button class="big-action-btn pink pulse" id="npc-hi-btn">👋 HI ${who.emoji} ${who.name}!</button>
+        <button class="big-action-btn pink pulse" id="npc-hi-btn">👋 HI ${badge} ${who.name}!</button>
       `;
       document.getElementById('npc-hi-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();

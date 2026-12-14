@@ -7,6 +7,7 @@ import { createHouseAndNpcs } from './HouseAndNpcs.js';
 import { createPaintZone } from './PaintZone.js';
 import { createAnimalFarmMap, createBoatDock, createSailboatMesh } from './AnimalFarmMap.js';
 import { createJungleMap } from './JungleMap.js';
+import { createVolcanoMap } from './VolcanoMap.js';
 import { COLOR_HEX, ZONE, MAP, FARM_SPECIES } from '../wasmBridge.js';
 
 export class WorldScene {
@@ -82,6 +83,9 @@ export class WorldScene {
 
     // Map 2: Lush Jungle Island
     this.jungleMap = createJungleMap(this.scene);
+
+    // Map 3: Prehistoric Dino Volcano Island
+    this.volcanoMap = createVolcanoMap(this.scene);
 
     this.camLookTarget = new THREE.Vector3(0, 0.8, 2);
 
@@ -383,13 +387,17 @@ export class WorldScene {
         ? this.sunnyInteractables
         : this.currentMap === MAP.FARM_ISLE
         ? this.farmMap.interactables
-        : this.jungleMap.interactables;
+        : this.currentMap === MAP.JUNGLE
+        ? this.jungleMap.interactables
+        : this.volcanoMap.interactables;
     const activeGround =
       this.currentMap === MAP.SUNNY
         ? this.sunnyGroundMeshes
         : this.currentMap === MAP.FARM_ISLE
         ? this.farmMap.groundMeshes
-        : this.jungleMap.groundMeshes;
+        : this.currentMap === MAP.JUNGLE
+        ? this.jungleMap.groundMeshes
+        : this.volcanoMap.groundMeshes;
 
     const objHits = this.raycaster.intersectObjects(activeInteractables, false);
     if (objHits.length > 0 && objHits[0].object.userData.interactable) {
@@ -427,6 +435,7 @@ export class WorldScene {
       this.sunnyRoot.visible = this.currentMap === MAP.SUNNY;
       this.farmMap.root.visible = this.currentMap === MAP.FARM_ISLE;
       this.jungleMap.root.visible = this.currentMap === MAP.JUNGLE;
+      this.volcanoMap.root.visible = this.currentMap === MAP.VOLCANO;
       // Snap camera smoothly to new island arrival point
       this.camLookTarget.set(snap.px, 0.75, snap.pz);
       this.camera.position.set(snap.px, 13.5, snap.pz + 15.0);
@@ -451,8 +460,10 @@ export class WorldScene {
       }
     } else if (this.currentMap === MAP.FARM_ISLE) {
       this.farmMap.update(snap, time);
-    } else {
+    } else if (this.currentMap === MAP.JUNGLE) {
       this.jungleMap.update(snap, time, dt);
+    } else {
+      this.volcanoMap.update(snap, time, dt);
     }
 
     // Live 3D Sailing Boat animation + bubbly white ocean wake!
@@ -549,6 +560,11 @@ export class WorldScene {
     } else if (this.currentMap === MAP.JUNGLE && snap.activeZone === ZONE.TENT) {
       focusX = -12.0;
       focusZ = 13.0;
+    } else if (this.currentMap === MAP.VOLCANO && snap.activeZone === ZONE.VOLCANO) {
+      // Frame the towering Volcano and Cooling Station dramatically!
+      focusX = 0.0;
+      focusZ = -10.5;
+      extraHeight = 4.5;
     }
 
     const desiredCamX = focusX * 0.94;
